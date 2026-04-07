@@ -28,16 +28,20 @@ const makeSection = (id, label, type) => ({ id, label, type, buckets: [], compan
 
 const INITIAL_SECTIONS = [
   { id: 'distinctions', label: 'Academic Distinctions & Co-Curricular Achievements', type: SECTION_TYPES.BUCKET_YEAR, buckets: [], company: null },
-  { id: 'ftExp',        label: 'Industry Experience (Full Time)', type: SECTION_TYPES.FT_EXP, buckets: [], company: { name: '', role: '', range: '', totalMonths: '' } },
-  { id: 'internExp',    label: 'Industry Experience (Intern)',    type: SECTION_TYPES.INTERN_EXP, buckets: [], company: { name: '', role: '', range: '' } },
+  { id: 'ftExp',        label: 'Industry Experience (Full Time)', type: SECTION_TYPES.FT_EXP, buckets: [], company: { name: 'blah', role: 'blah', range: 'blah', totalMonths: 'blah' } },
+  { id: 'internExp',    label: 'Industry Experience (Intern)',    type: SECTION_TYPES.INTERN_EXP, buckets: [], company: { name: 'blah', role: 'blah', range: 'blah' } },
   { id: 'por',          label: 'Position Of Responsibility',      type: SECTION_TYPES.BUCKET_YEAR, buckets: [], company: null },
   { id: 'extra',        label: 'Extra-Curricular Achievements',   type: SECTION_TYPES.BUCKET_YEAR, buckets: [], company: null },
 ]
 
 const INITIAL_STATE = {
   header: { name: '', roll: '', instLine1: '', instLine2: '' },
-  tags: ['', '', ''],
-  academic: [{ degree: '', institute: '', score: '', year: '' }],
+  tags: ['AWSM 1', 'AWSM 2', 'AWSM 3'],
+  academic: [
+    { degree: 'blah', institute: 'blah', score: 'blah', year: 'blah' },
+    { degree: 'blah', institute: 'blah', score: 'blah', year: 'blah' },
+    { degree: 'blah', institute: 'blah', score: 'blah', year: 'blah' },
+  ],
   sections: INITIAL_SECTIONS,
   footer: { email: '', inst: '' },
 }
@@ -279,7 +283,7 @@ function reducer(state, action) {
       return setIn(state, ['academic', action.rowIdx, action.col], action.value)
 
     case 'ADD_ACADEMIC_ROW':
-      return setIn(state, ['academic'], insertAt(state.academic, action.afterIdx, { degree: '', institute: '', score: '', year: '' }))
+      return setIn(state, ['academic'], insertAt(state.academic, action.afterIdx, { degree: 'blah', institute: 'blah', score: 'blah', year: 'blah' }))
 
     case 'REMOVE_ACADEMIC_ROW':
       return state.academic.length <= 1 ? state : setIn(state, ['academic'], removeAt(state.academic, action.rowIdx))
@@ -442,14 +446,8 @@ export default function App() {
                 {tags.map((tag, i) => (
                   <td key={i} style={{ background: BLUE, color: '#fff', fontWeight: 'bold', textAlign: 'center', padding: '3px 6px', border: '1px solid #fff', fontSize: 9 }}>
                     <Editable value={tag} onChange={v => wrappedDispatch({ type: 'UPDATE_TAG', idx: i, value: v })} style={{ color: '#fff' }} />
-                    {tags.length > 1 && (
-                      <button className="no-print ctrl-btn danger" onClick={() => wrappedDispatch({ type: 'REMOVE_TAG', idx: i })} style={{ marginLeft: 4, fontSize: 9, padding: '0 3px' }}>×</button>
-                    )}
                   </td>
                 ))}
-                <td className="no-print" style={{ width: 1, whiteSpace: 'nowrap' }}>
-                  <button className="ctrl-btn" onClick={() => wrappedDispatch({ type: 'ADD_TAG' })}>+ tag</button>
-                </td>
               </tr>
             </tbody>
           </table>
