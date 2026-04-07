@@ -462,6 +462,7 @@ export default function App() {
   const [state, dispatch] = React.useReducer(reducer, INITIAL_STATE)
   const [lastSaved, setLastSaved] = useState(null)
   const [focusTarget, setFocusTarget] = useState(null)
+  const [hideControls, setHideControls] = useState(false)
 
   const wrappedDispatch = useCallback((action) => {
     // compute potential focus targets for certain actions
@@ -502,7 +503,7 @@ export default function App() {
   const { header, tags, academic, sections, footer } = state
 
   return (
-    <div style={{ fontFamily: 'Arial, sans-serif', position: 'relative' }}>
+    <div className={hideControls ? 'controls-hidden' : ''} style={{ fontFamily: 'Arial, sans-serif', position: 'relative' }}>
       <style>{`
         .editable:hover  { outline: 2px solid #90CAF9; border-radius: 2px; }
         .editable:focus  { outline: 2px solid #1565C0; background: #FFFDE7; border-radius: 2px; }
@@ -512,6 +513,7 @@ export default function App() {
         .ctrl-btn.subtle { background: transparent; border: none; color: #555; padding: 0 6px; font-size: 11px; }
         .ctrl-btn.subtle:hover { color: #111; background: rgba(0,0,0,0.03); }
         .ctrl-btn.add-bucket { font-size: 10px; padding: 2px 8px; }
+        .controls-hidden .ctrl-btn { display: none !important; }
         @media print {
           .no-print { display: none !important; }
           .export-btn, .last-saved { display: none !important; }
@@ -535,6 +537,10 @@ export default function App() {
         }} style={{ padding: '4px 10px', borderRadius: 4, cursor: 'pointer' }}>
           + Add Section
         </button>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 8 }}>
+          <input type="checkbox" checked={hideControls} onChange={e => setHideControls(e.target.checked)} />
+          <span style={{ fontSize: 12 }}>Hide Controls</span>
+        </label>
         {lastSaved && (
           <span style={{ fontSize: 11, color: '#777' }}>Last saved: {lastSaved.toLocaleTimeString()}</span>
         )}
