@@ -517,7 +517,7 @@ export default function App() {
 
           {/* ── DYNAMIC SECTIONS ── */}
           {sections.map((section, si) => {
-            const withYear = YEAR_SECTIONS.has(section.id)
+            const withYear = section.type === SECTION_TYPES.BUCKET_YEAR
             const hasCompany = section.company !== null
 
             return (
