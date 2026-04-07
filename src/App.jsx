@@ -205,6 +205,28 @@ function BucketTable({ sectionIdx, section, dispatch, withYear }) {
                       >
                         <Editable value={bucket.name} onChange={v => updateBucketName(bi, v)} data-sectionidx={sectionIdx} data-bucketidx={bi} data-pointidx={0} />
                         <div className="no-print" style={{ marginTop: 4 }}>
+                          {bi > 0 && (
+                            <button
+                              className="ctrl-btn subtle"
+                              title="Move bucket up"
+                              aria-label={`Move bucket ${bi + 1} up`}
+                              onClick={() => dispatch({ type: 'MOVE_BUCKET', sectionIdx, bucketIdx: bi, direction: 'up' })}
+                              style={{ fontSize: 12, lineHeight: 1, marginRight: 4 }}
+                            >
+                              ↑
+                            </button>
+                          )}
+                          {bi < buckets.length - 1 && (
+                            <button
+                              className="ctrl-btn subtle"
+                              title="Move bucket down"
+                              aria-label={`Move bucket ${bi + 1} down`}
+                              onClick={() => dispatch({ type: 'MOVE_BUCKET', sectionIdx, bucketIdx: bi, direction: 'down' })}
+                              style={{ fontSize: 12, lineHeight: 1, marginRight: 4 }}
+                            >
+                              ↓
+                            </button>
+                          )}
                           <button
                             className="ctrl-btn subtle"
                             title="Remove bucket"
@@ -320,6 +342,29 @@ function reducer(state, action) {
       const buckets = state.sections[sectionIdx].buckets
       if (buckets.length <= 1) return state
       return setIn(state, ['sections', sectionIdx, 'buckets'], removeAt(buckets, bucketIdx))
+    }
+
+    case 'MOVE_BUCKET': {
+      const { sectionIdx, bucketIdx, direction } = action
+      const buckets = state.sections[sectionIdx].buckets
+      if (!buckets || buckets.length <= 1) return state
+      if (direction === 'up') {
+        if (bucketIdx <= 0) return state
+        const a = [...buckets]
+        const tmp = a[bucketIdx - 1]
+        a[bucketIdx - 1] = a[bucketIdx]
+        a[bucketIdx] = tmp
+        return setIn(state, ['sections', sectionIdx, 'buckets'], a)
+      }
+      if (direction === 'down') {
+        if (bucketIdx >= buckets.length - 1) return state
+        const a = [...buckets]
+        const tmp = a[bucketIdx + 1]
+        a[bucketIdx + 1] = a[bucketIdx]
+        a[bucketIdx] = tmp
+        return setIn(state, ['sections', sectionIdx, 'buckets'], a)
+      }
+      return state
     }
 
     case 'UPDATE_BUCKET_NAME':
