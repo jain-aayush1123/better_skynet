@@ -15,9 +15,9 @@ export default function TopBar({ hideControls, setHideControls, wrappedDispatch 
         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
         padding: '10px 16px',
         borderRadius: 12,
-        background: 'linear-gradient(90deg, rgba(11,61,145,0.95), rgba(42,108,255,0.95))',
+        background: 'linear-gradient(90deg,#0f3a72,#2563eb)',
         border: '1px solid rgba(255,255,255,0.06)',
-        boxShadow: '0 8px 30px rgba(8,30,80,0.28)',
+        boxShadow: '0 10px 36px rgba(8,30,80,0.32)',
         backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
         fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial',
       }}>
@@ -60,10 +60,31 @@ export default function TopBar({ hideControls, setHideControls, wrappedDispatch 
                   onChange={e => setHideControls(e.target.checked)}
                   style={{ position: 'absolute', opacity: 0, width: 0, height: 0 }}
                 />
-                <div style={{ width: 44, height: 24, background: hideControls ? 'linear-gradient(90deg,#2a6cff,#1e40ff)' : 'rgba(255,255,255,0.12)', borderRadius: 999, transition: 'background 220ms ease' }}>
+                <div
+                  onClick={() => setHideControls(!hideControls)}
+                  role="switch"
+                  aria-checked={hideControls}
+                  style={{
+                    width: 48,
+                    height: 26,
+                    borderRadius: 999,
+                    padding: 3,
+                    display: 'flex',
+                    alignItems: 'center',
+                    cursor: 'pointer',
+                    transition: 'all 220ms ease',
+                    background: hideControls ? 'linear-gradient(90deg,#60A5FA,#3B82F6)' : 'rgba(255,255,255,0.12)',
+                    boxShadow: hideControls ? '0 0 16px rgba(96,165,250,0.6)' : '0 4px 20px rgba(0,0,0,0.12)'
+                  }}
+                >
                   <div style={{
-                    width: 20, height: 20, background: '#fff', borderRadius: '50%', transform: hideControls ? 'translateX(20px)' : 'translateX(2px)',
-                    transition: 'transform 220ms ease, box-shadow 220ms', boxShadow: '0 3px 8px rgba(8,30,80,0.24)'
+                    width: 20,
+                    height: 20,
+                    borderRadius: '50%',
+                    background: '#fff',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.16)',
+                    transform: hideControls ? 'translateX(22px)' : 'translateX(0px)',
+                    transition: 'transform 220ms ease'
                   }} />
                 </div>
               </div>
@@ -74,10 +95,12 @@ export default function TopBar({ hideControls, setHideControls, wrappedDispatch 
       </div>
 
       <style>{`
-        .topbar-btn { border: none; cursor: pointer; background: rgba(255,255,255,0.08); color: #fff; transition: transform .16s ease, filter .16s ease; }
-        .topbar-btn:hover { transform: translateY(-2px) scale(1.02); filter: brightness(1.06); }
-        .topbar-btn.primary { background: linear-gradient(90deg,#2a6cff,#1e40ff); box-shadow: 0 8px 24px rgba(34,86,255,0.18); color: #fff; }
-        .topbar-btn.secondary { background: rgba(255,255,255,0.08); color: #fff; }
+        .topbar-btn { border: none; cursor: pointer; background: rgba(255,255,255,0.06); color: #fff; transition: transform .16s ease, filter .16s ease; box-shadow: 0 4px 20px rgba(0,0,0,0.12); }
+        .topbar-btn:hover { transform: translateY(-2px) scale(1.02); filter: brightness(1.06); box-shadow: 0 10px 30px rgba(0,0,0,0.16); }
+        .topbar-btn.primary { background: #ffffff; color: #0f3a72; box-shadow: 0 10px 30px rgba(16,24,40,0.18); }
+        .topbar-btn.primary:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 16px 40px rgba(16,24,40,0.22); }
+        .topbar-btn.secondary { background: rgba(255,255,255,0.06); color: #fff; backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.12); }
+        .topbar-btn.secondary:hover { background: rgba(255,255,255,0.12); }
         @media (max-width: 640px) {
           .topbar-btn { padding: 6px 10px; font-size: 13px }
         }
