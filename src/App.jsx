@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
+import TopBar from './TopBar'
 
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
 
@@ -524,28 +525,7 @@ export default function App() {
         }
       `}</style>
 
-      {/* Toolbar */}
-      <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 16px', background: '#f5f5f5', borderBottom: '1px solid #ddd', position: 'sticky', top: 0, zIndex: 100 }}>
-        <button onClick={() => window.print()} style={{ padding: '4px 16px', background: BLUE, color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' }}>
-          Export PDF
-        </button>
-        <button onClick={() => {
-          const label = window.prompt('New section label', 'New Section')
-          if (!label) return
-          const withYear = window.confirm('Include Year column for points? OK = Yes, Cancel = No')
-          wrappedDispatch({ type: 'ADD_SECTION', label, withYear })
-        }} style={{ padding: '4px 10px', borderRadius: 4, cursor: 'pointer' }}>
-          + Add Section
-        </button>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 8 }}>
-          <input type="checkbox" checked={hideControls} onChange={e => setHideControls(e.target.checked)} />
-          <span style={{ fontSize: 12 }}>Hide Controls</span>
-        </label>
-        {lastSaved && (
-          <span style={{ fontSize: 11, color: '#777' }}>Last saved: {lastSaved.toLocaleTimeString()}</span>
-        )}
-      </div>
-
+      <TopBar hideControls={hideControls} setHideControls={setHideControls} wrappedDispatch={wrappedDispatch} />
       <BoldToolbar />
 
       {/* A4 Card */}
