@@ -33,23 +33,8 @@ export default function TopBar({ hideControls, setHideControls, wrappedDispatch 
 
         {/* Right: Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button
-            onClick={() => window.print()}
-            className="topbar-btn primary"
-            style={{ padding: '8px 14px', borderRadius: 999, fontWeight: 600 }}
-          >
-            Export PDF
-          </button>
-
-          <button
-            onClick={handleAddSection}
-            className="topbar-btn secondary"
-            style={{ padding: '8px 12px', borderRadius: 999, fontWeight: 600 }}
-          >
-            + Add Section
-          </button>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          
+<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
               <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}>Hide Controls</span>
               <div style={{ position: 'relative' }}>
@@ -90,6 +75,23 @@ export default function TopBar({ hideControls, setHideControls, wrappedDispatch 
               </div>
             </label>
           </div>
+          
+          <button
+            onClick={handleAddSection}
+            className="topbar-btn secondary"
+            style={{ padding: '8px 12px', borderRadius: 999, fontWeight: 600 }}
+          >
+            + Add Section
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="topbar-btn primary"
+            style={{ padding: '8px 14px', borderRadius: 999, fontWeight: 600 }}
+          >
+            Export PDF
+          </button>
+
+          
         </div>
 
       </div>
