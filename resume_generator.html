@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IIMC-style Resume Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --blue-dark:#00467F;
+      --gray-section:#DCE6F1;
+      --gray-light:#F2F2F2;
+      --white:#FFFFFF;
+      --text:#000000;
+      --card-width:794px;
+      --pt9_5:12.7px; /* ~9.5pt */
+    }
+    html,body{height:100%;margin:0;padding:20px;background:#f6f8fb;font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;color:var(--text);font-size:var(--pt9_5);}    
+    /* Card container centered */
+    .page-wrap{display:flex;align-items:flex-start;justify-content:center}
+    .card{width:var(--card-width);background:var(--white);box-shadow:0 0 0 1px rgba(0,0,0,0.06);padding:8px 10px;box-sizing:border-box}
+    table{border-collapse:collapse;width:100%;table-layout:fixed}
+    td,th{padding:6px 8px;border:1px solid #bbb;vertical-align:middle}
+    /* Header bar */
+    .header-table td{border:none;padding:6px}
+    .name-block{font-weight:800;font-size:18px;text-align:right}
+    .roll-block{font-size:11px;text-align:right}
+    .inst-small{color:#666;font-size:11px;text-align:center}
+    .hr-dark{height:6px;background:var(--blue-dark);border:none;margin-top:6px}
+    /* Tag bar */
+    .tag-table td{background:var(--blue-dark);color:var(--white);font-weight:700;text-align:center;padding:8px}
+    /* Section header */
+    .section-header td{background:var(--blue-dark);color:var(--white);font-weight:700;text-transform:uppercase}
+    .section-subhead td{background:var(--gray-section);font-weight:700}
+    /* Academic table specifics */
+    .academic th{background:var(--gray-section);font-weight:700}
+    .row-odd{background:var(--white)}
+    .row-even{background:var(--gray-light)}
+    /* Bucket tables */
+    .bucket-name{width:160px;text-align:center;font-weight:700}
+    .bucket-points td{border-left:none}
+    .points-cell{padding-left:12px;text-align:left}
+    .year-col{width:60px;text-align:center}
+
+    /* Editable cue */
+    .editable{outline: none;display:inline-block}
+    .editable:hover{box-shadow:0 0 0 2px #90CAF9}
+    .editable:focus{background:#FFFDE7;box-shadow:0 0 0 2px #1976D2}
+
+    /* Controls */
+    .controls{display:none;font-size:12px}
+    tr:hover .controls{display:inline-block}
+    .control-btn{background:#00467F;color:#fff;border:none;padding:2px 6px;margin-left:6px;border-radius:3px;cursor:pointer}
+    .remove-btn{background:#D32F2F}
+
+    /* Floating bold toolbar */
+    .bold-toolbar{position:absolute;background:#fff;border:1px solid #ccc;padding:4px;border-radius:4px;display:none;z-index:50}
+    .bold-toolbar button{font-weight:700;padding:4px 6px;border:1px solid #ddd;background:#f7f7f7;border-radius:3px;cursor:pointer}
+
+    /* Export button */
+    .export-btn{position:fixed;top:18px;right:20px;background:var(--blue-dark);color:#fff;border:none;padding:8px 12px;border-radius:4px;cursor:pointer;z-index:60}
+
+    /* Last saved */
+    .last-saved{font-size:11px;color:#555;text-align:right;margin-top:6px}
+
+    /* Print styles */
+    @media print{
+      body{margin:0}
+      .export-btn,.controls,.bold-toolbar{display:none !important}
+      .card{box-shadow:none;border:none;margin:0}
+      @page{size:A4;margin:0}
+      *{-webkit-print-color-adjust:exact}
+    }
+
+    /* Utility */
+    .add-bucket{display:block;margin:8px 0;padding:6px;background:#eee;border:1px dashed #bbb;text-align:center;cursor:pointer}
+    a.footer-email{color:var(--blue-dark);text-decoration:none}
+  </style>
+</head>
+<body>
+  <button class="export-btn" id="exportBtn">Export PDF</button>
+  <div class="page-wrap">
+    <div class="card" id="resumeCard">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+  <div class="bold-toolbar" id="boldToolbar"><button id="boldBtn">B</button></div>
+  <script>
+    // Data model
+    let resumeData = {
+      header:{name:'RAHUL SHARMA', roll:'MBA/0042/27', instLine1:'Indian Institute of Management Calcutta', instLine2:'PLACEMENT OFFICE'},
+      tags:['PPO @ CONSULTING CO.','QUANT 99.5%ILE','CULTURAL SECRETARY'],
+      academic:[
+        {degree:'MBA (PGP)', institute:'IIM Calcutta', score:'8.7/10 CGPA', year:'2027'},
+        {degree:'Class XII (Science)', institute:'St. Xavier\'s School', score:'95%', year:'2019'},
+        {degree:'Class X', institute:'St. Xavier\'s School', score:'96%', year:'2017'}
+      ],
+      distinctions:[
+        {bucket:'Competitive Exams',points:['CAT 99.5%ile, AIR 45','JEE Main AIR 1200','National Olympiad finalist'],year:['2020','2016','2015']},
+        {bucket:'Awards & Honors',points:['Top 5 case competition winner','Best Delegate Model UN','Scholarship 2.9L+ award'],year:['2023','2022','2021']},
+        {bucket:'Leadership',points:['Student body president','Led CSR initiative across 5 villages','Organised annual fest: 10k attendees'],year:['2022','2021','2020']}
+      ],
+      ftExp:{totalMonths:'34 Months',company:{name:'Alpha Analytics Pvt Ltd',role:'Senior Analyst',range:'Jul 2020 - Present'},buckets:[
+        {bucket:'Stakeholder Engagement',points:['Owned client relationships for 3 accounts','Presented monthly KPIs to CXOs','Managed cross-functional teams of 8']},
+        {bucket:'Operational Excellence',points:['Reduced process time by 22%','Standardised SOPs across 4 teams','Implemented audit controls']},
+        {bucket:'Reliability & Cost Optimisation',points:['Cut infrastructure costs by 18%','SLAs improved to 99.9% uptime','Negotiated vendor contracts saving 2.2L+']},
+        {bucket:'Automation & Performance',points:['Built ETL reducing latency by 60%','Automated reports saving 50+ hours/month','Deployed monitoring dashboards']}
+      ]},
+      internExp:{company:{name:'Beta Labs',role:'Product Intern',range:'May 2019 - Jul 2019'},buckets:[{bucket:'Go-to-Market & User Growth',points:['Launched referral program increasing users by 12%','Led A/B tests for onboarding flows','Managed influencer campaigns']}]},
+      por:{buckets:[{bucket:'Cultural Secretary',points:['Coordinated 30 events','Managed budget of 3L+','Built volunteer team of 50'],year:['2022','2021','2020']}]},
+      extra:{buckets:[{bucket:'Campus Contributions',points:['Mentored 20 juniors','Started peer tutoring program','Organised career workshops'],year:['2023','2022','2021']},{bucket:'Intellectual & Cultural Interests',points:['Creative writing: published 5 articles','Classical music (violin)','Photography exhibitions: 2 solo shows'],year:['2022','2021','2020']}]},
+      footer:{email:'rahul.sharma@example.com',inst:'Indian Institute of Management Calcutta'}
+    };
+
+    // Utility: update last saved
+    let lastSavedEl;
+    function updateLastSaved(){
+      const el = lastSavedEl || document.querySelector('#lastSaved');
+      const ts = new Date().toLocaleString();
+      if(!el){
+        lastSavedEl = document.createElement('div');
+        lastSavedEl.id='lastSaved';
+        lastSavedEl.className='last-saved';
+        document.querySelector('.card').appendChild(lastSavedEl);
+      }
+      lastSavedEl.textContent = 'Last saved: '+ts;
+    }
+
+    // Render functions
+    function renderResume(){
+      const c = document.getElementById('resumeCard');
+      c.innerHTML = '';
+      // Header table
+      const headerTable = document.createElement('table'); headerTable.className='header-table';
+      headerTable.innerHTML = `
+        <tr>
+          <td style="width:120px">&nbsp;</td>
+          <td style="text-align:center"><div class="inst-small"><span class="editable" data-section="header" data-field="instLine1">${resumeData.header.instLine1}</span><br><span class="editable" data-section="header" data-field="instLine2">${resumeData.header.instLine2}</span></div></td>
+          <td style="width:220px;text-align:right"><div class="name-block"><span class="editable" data-section="header" data-field="name">${resumeData.header.name}</span></div><div class="roll-block"><span class="editable" data-section="header" data-field="roll">${resumeData.header.roll}</span></div></td>
+        </tr>
+      `;
+      c.appendChild(headerTable);
+      const hr = document.createElement('div'); hr.className='hr-dark'; c.appendChild(hr);
+
+      // Tag bar
+      const tagTable = document.createElement('table'); tagTable.className='tag-table';
+      tagTable.innerHTML = `<tr>${resumeData.tags.map((t,i)=>`<td><span class="editable" data-section="tags" data-index="${i}">${t}</span></td>`).join('')}</tr>`;
+      c.appendChild(tagTable);
+
+      // Academic Section
+      c.appendChild(sectionHeader('Academic Profile'));
+      const acadTable = document.createElement('table'); acadTable.className='academic';
+      acadTable.innerHTML = `<tr class="section-subhead"><th>Degree/Exam</th><th>Board/Institute</th><th>%/CGPA</th><th>Year</th></tr>`;
+      resumeData.academic.forEach((r,i)=>{
+        const cls = (i%2===0)?'row-odd':'row-even';
+        const row = document.createElement('tr'); row.className=cls;
+        row.innerHTML = `<td><span class="editable" data-section="academic" data-row="${i}" data-col="degree">${r.degree}</span></td>
+                         <td><span class="editable" data-section="academic" data-row="${i}" data-col="institute">${r.institute}</span></td>
+                         <td><span class="editable" data-section="academic" data-row="${i}" data-col="score">${r.score}</span></td>
+                         <td><span class="editable" data-section="academic" data-row="${i}" data-col="year">${r.year}</span></td>`;
+        acadTable.appendChild(row);
+      });
+      c.appendChild(acadTable);
+
+      // Distinctions
+      c.appendChild(sectionHeader('Academic Distinctions & Co-Curricular Achievements'));
+      c.appendChild(renderBucketTable('distinctions', true, true));
+
+      // Industry FT
+      const ftHeader = document.createElement('table'); ftHeader.className='section-header'; ftHeader.innerHTML=`<tr class="section-header"><td colspan="3">INDUSTRY EXPERIENCE (FULL TIME) <span style="float:right"><span class="editable" data-section="ftExp" data-field="totalMonths">${resumeData.ftExp.totalMonths}</span></span></td></tr>`;
+      c.appendChild(ftHeader);
+      const ftCompany = document.createElement('table'); ftCompany.className='section-subhead'; ftCompany.innerHTML = `<tr class="section-subhead"><td>${wrapEditable('ftExp','company','name',resumeData.ftExp.company.name)}</td><td>${wrapEditable('ftExp','company','role',resumeData.ftExp.company.role)}</td><td>${wrapEditable('ftExp','company','range',resumeData.ftExp.company.range)}</td></tr>`;
+      c.appendChild(ftCompany);
+      c.appendChild(renderBucketTable('ftExp', false, false, true));
+
+      // Intern
+      c.appendChild(sectionHeader('Industry Experience (Intern)'));
+      const internComp = document.createElement('table'); internComp.className='section-subhead'; internComp.innerHTML = `<tr class="section-subhead"><td>${wrapEditable('internExp','company','name',resumeData.internExp.company.name)}</td><td>${wrapEditable('internExp','company','role',resumeData.internExp.company.role)}</td><td>${wrapEditable('internExp','company','range',resumeData.internExp.company.range)}</td></tr>`;
+      c.appendChild(internComp);
+      c.appendChild(renderBucketTable('internExp', false, false, true));
+
+      // POR
+      c.appendChild(sectionHeader('Position Of Responsibility'));
+      c.appendChild(renderBucketTable('por', true, true));
+
+      // Extra-curricular
+      c.appendChild(sectionHeader('Extra-Curricular Achievements'));
+      c.appendChild(renderBucketTable('extra', true, true));
+
+      // Footer
+      const footer = document.createElement('table'); footer.style.marginTop='8px'; footer.innerHTML = `<tr><td style="text-align:center" colspan="3"><a class="footer-email editable" data-section="footer" data-field="email">${resumeData.footer.email}</a> &nbsp;|&nbsp; <span class="editable" data-section="footer" data-field="inst">${resumeData.footer.inst}</span></td></tr>`;
+      c.appendChild(footer);
+
+      updateLastSaved();
+      attachEditableHandlers();
+    }
+
+    function sectionHeader(title){
+      const t = document.createElement('table'); t.className='section-header'; t.innerHTML = `<tr class="section-header"><td>${title}</td></tr>`; return t;
+    }
+
+    function wrapEditable(section,child,key,val){
+      return `<span class="editable" data-section="${section}" data-child="${child}" data-key="${key}">${val}</span>`;
+    }
+
+    // Render bucket table utility
+    function renderBucketTable(sectionKey, hasYear=false, alternateBg=false, noYearCol=false){
+      const section = document.createElement('div');
+      const tbl = document.createElement('table'); tbl.className='bucket-table';
+      const data = (sectionKey==='distinctions')?resumeData.distinctions:(sectionKey==='ftExp'?resumeData.ftExp.buckets:(sectionKey==='internExp'?resumeData.internExp.buckets:(sectionKey==='por'?resumeData.por.buckets:resumeData.extra.buckets)));
+      // For distinctions and others with year column
+      data.forEach((bucket,i)=>{
+        const bucketBg = ((i%2===0)?'background:'+ (alternateBg? 'var(--gray-section)':'var(--white)') : 'background:var(--white)');
+        // Bucket name cell with vertical merge across its rows (always 3 rows minimum). We'll create 3 rows per bucket.
+        const rows = Math.max(1,bucket.points.length);
+        for(let r=0;r<rows;r++){
+          const tr = document.createElement('tr');
+          if(r===0){
+            const tdBucket = document.createElement('td'); tdBucket.className='bucket-name'; tdBucket.setAttribute('data-section',sectionKey); tdBucket.setAttribute('data-bucket',i); tdBucket.setAttribute('data-row',0);
+            tdBucket.innerHTML = `<div style="${bucketBg}"><span class="editable" data-section="${sectionKey}" data-bucket="${i}" data-row="0">${bucket.bucket}</span><div style="margin-top:6px"><button class="control-btn remove-btn" data-action="removeBucket" data-section="${sectionKey}" data-bucket="${i}">× Remove Bucket</button></div></div>`;
+            tdBucket.rowSpan = rows;
+            tr.appendChild(tdBucket);
+          }
+          // Points cell
+          const pt = bucket.points[r]||'';
+          const pointsTd = document.createElement('td'); pointsTd.className='points-cell'; pointsTd.innerHTML = `<span class="editable" data-section="${sectionKey}" data-bucket="${i}" data-row="${r}">• ${pt}</span>`;
+          tr.appendChild(pointsTd);
+          // Year col if needed
+          if(hasYear){
+            const yr = (bucket.year && bucket.year[r])?bucket.year[r]:'';
+            const ytd = document.createElement('td'); ytd.className='year-col'; ytd.innerHTML = `<span class="editable" data-section="${sectionKey}" data-bucket="${i}" data-row="${r}" data-col="year">${yr}</span>`;
+            tr.appendChild(ytd);
+          }
+          // Controls cell
+          const ctrl = document.createElement('td'); ctrl.style.width='1px'; ctrl.style.whiteSpace='nowrap'; ctrl.innerHTML = `<span class="controls"><button class="control-btn" data-action="addRow" data-section="${sectionKey}" data-bucket="${i}" data-row="${r}">[+]</button><button class="control-btn remove-btn" data-action="removeRow" data-section="${sectionKey}" data-bucket="${i}" data-row="${r}">×</button></span>`;
+          tr.appendChild(ctrl);
+          tbl.appendChild(tr);
+        }
+        // Ensure exactly 3 rows for distinctions and similar if specified in requirements
+        if(sectionKey==='distinctions' || (hasYear && (sectionKey==='por' || sectionKey==='extra'))){
+          // pad to 3 rows
+          while(bucket.points.length < 3){bucket.points.push(''); if(bucket.year) bucket.year.push('');}
+        }
+      });
+      // Add Bucket control
+      const addRow = document.createElement('div'); addRow.className='add-bucket'; addRow.setAttribute('data-section',sectionKey); addRow.textContent = '+ Add Bucket';
+      addRow.addEventListener('click',()=>addBucket(sectionKey));
+      section.appendChild(tbl);
+      section.appendChild(addRow);
+      section.appendChild(document.createElement('br'));
+      // Attach table
+      const wrapper = document.createElement('div'); wrapper.appendChild(section);
+      wrapper.firstChild = section;
+      // Actually return the element with table inside
+      const container = document.createElement('div'); container.appendChild(tbl); container.appendChild(addRow);
+      return container;
+    }
+
+    // Editable handlers
+    function attachEditableHandlers(){
+      // click delegation to enable editing
+      document.querySelectorAll('.editable').forEach(el=>{
+        el.setAttribute('tabindex','0');
+        el.addEventListener('click', (e)=>{
+          enableEdit(el);
+          e.stopPropagation();
+        });
+      });
+      // Controls
+      document.querySelectorAll('.control-btn').forEach(btn=>{
+        btn.addEventListener('click',(e)=>{
+          const action = btn.dataset.action;
+          const section = btn.dataset.section;
+          const bucket = parseInt(btn.dataset.bucket);
+          const row = parseInt(btn.dataset.row);
+          if(action==='addRow') addRow(section,bucket,row);
+          if(action==='removeRow') removeRow(section,bucket,row);
+          if(action==='removeBucket') removeBucket(section,bucket);
+          e.stopPropagation();
+        });
+      });
+    }
+
+    function enableEdit(el){
+      el.contentEditable = 'true';
+      el.focus();
+      placeCaretAtEnd(el);
+    }
+    function placeCaretAtEnd(el){
+      const range = document.createRange(); const sel = window.getSelection(); range.selectNodeContents(el); range.collapse(false); sel.removeAllRanges(); sel.addRange(range);
+    }
+    // Save on blur and update resumeData
+    document.addEventListener('click', function(e){
+      // if click outside editable, blur active element
+      const active = document.activeElement;
+      if(active && active.classList && active.classList.contains('editable') && !active.contains(e.target)){
+        active.blur();
+      }
+    });
+
+    document.addEventListener('focusout',function(e){
+      const el = e.target;
+      if(el && el.classList && el.classList.contains('editable')){
+        // save content
+        saveEdit(el);
+        el.contentEditable = 'false';
+      }
+    });
+
+    function saveEdit(el){
+      const txt = el.innerHTML.replace(/^•\s*/,'').trim();
+      const section = el.dataset.section;
+      if(section==='header'){ resumeData.header[el.dataset.field]=txt; }
+      else if(section==='tags'){ resumeData.tags[el.dataset.index]=txt; }
+      else if(section==='academic'){
+        const r = parseInt(el.dataset.row); const col = el.dataset.col;
+        resumeData.academic[r][col]=txt;
+      } else if(section==='distinctions'){
+        const b = parseInt(el.dataset.bucket); const r = parseInt(el.dataset.row);
+        if(el.dataset.col==='year') resumeData.distinctions[b].year[r]=txt; else resumeData.distinctions[b].points[r]=txt.replace(/^•\s*/,'');
+      } else if(section==='ftExp'){
+        if(el.dataset.field==='totalMonths') resumeData.ftExp.totalMonths = txt;
+        else if(el.dataset.child==='company'){
+          resumeData.ftExp.company[el.dataset.key]=txt;
+        } else {
+          const b = parseInt(el.dataset.bucket); const r = parseInt(el.dataset.row);
+          resumeData.ftExp.buckets[b].points[r]=txt.replace(/^•\s*/,'');
+        }
+      } else if(section==='internExp'){
+        if(el.dataset.child==='company') resumeData.internExp.company[el.dataset.key]=txt;
+        else { const b=parseInt(el.dataset.bucket); const r=parseInt(el.dataset.row); resumeData.internExp.buckets[b].points[r]=txt.replace(/^•\s*/,''); }
+      } else if(section==='por'){
+        const b=parseInt(el.dataset.bucket); const r=parseInt(el.dataset.row);
+        if(el.dataset.col==='year') resumeData.por.buckets[b].year[r]=txt; else resumeData.por.buckets[b].points[r]=txt.replace(/^•\s*/,'');
+      } else if(section==='extra'){
+        const b=parseInt(el.dataset.bucket); const r=parseInt(el.dataset.row);
+        if(el.dataset.col==='year') resumeData.extra.buckets[b].year[r]=txt; else resumeData.extra.buckets[b].points[r]=txt.replace(/^•\s*/,'');
+      } else if(section==='footer'){
+        resumeData.footer[el.dataset.field]=txt;
+      }
+      updateLastSaved();
+      // re-render
+      renderResume();
+    }
+
+    // Add / Remove row/bucket functions
+    function addRow(section,bucket,row){
+      const dataBucket = getBucketRef(section,bucket);
+      if(!dataBucket) return;
+      if(dataBucket.points.length>=5) return alert('Max 5 bullet points per bucket');
+      dataBucket.points.splice(row+1,0,'');
+      if(dataBucket.year) dataBucket.year.splice(row+1,0,'');
+      renderResume();
+    }
+    function removeRow(section,bucket,row){
+      const dataBucket = getBucketRef(section,bucket);
+      if(!dataBucket) return;
+      if(dataBucket.points.length<=1) return alert('Min 1 bullet required');
+      dataBucket.points.splice(row,1);
+      if(dataBucket.year) dataBucket.year.splice(row,1);
+      renderResume();
+    }
+    function addBucket(section){
+      const target = getSectionBuckets(section);
+      if(!target) return;
+      if(target.length>=10) return alert('Max buckets reached');
+      const newBucket = {bucket:'New Bucket',points:['','','']};
+      if(section==='distinctions' || section==='por' || section==='extra') newBucket.year=['','',''];
+      target.push(newBucket);
+      renderResume();
+    }
+    function removeBucket(section,bucket){
+      const target = getSectionBuckets(section);
+      if(!target) return;
+      if(target.length<=1) return alert('Must have at least one bucket');
+      target.splice(bucket,1);
+      renderResume();
+    }
+    function getBucketRef(section,bucket){
+      if(section==='distinctions') return resumeData.distinctions[bucket];
+      if(section==='ftExp') return resumeData.ftExp.buckets[bucket];
+      if(section==='internExp') return resumeData.internExp.buckets[bucket];
+      if(section==='por') return resumeData.por.buckets[bucket];
+      if(section==='extra') return resumeData.extra.buckets[bucket];
+      return null;
+    }
+    function getSectionBuckets(section){
+      if(section==='distinctions') return resumeData.distinctions;
+      if(section==='ftExp') return resumeData.ftExp.buckets;
+      if(section==='internExp') return resumeData.internExp.buckets;
+      if(section==='por') return resumeData.por.buckets;
+      if(section==='extra') return resumeData.extra.buckets;
+      return null;
+    }
+
+    // Bold selection toolbar
+    const boldToolbar = document.getElementById('boldToolbar');
+    document.addEventListener('selectionchange', ()=>{
+      const sel = document.getSelection();
+      if(!sel || sel.isCollapsed) { boldToolbar.style.display='none'; return; }
+      const node = sel.anchorNode && sel.anchorNode.parentElement;
+      if(node && node.classList && node.classList.contains('editable')){
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        boldToolbar.style.top = (rect.top - 40 + window.scrollY) + 'px';
+        boldToolbar.style.left = (rect.left + window.scrollX) + 'px';
+        boldToolbar.style.display='block';
+      } else boldToolbar.style.display='none';
+    });
+    document.getElementById('boldBtn').addEventListener('click',boldSelection);
+    function boldSelection(){
+      const sel = document.getSelection();
+      if(!sel || sel.isCollapsed) return;
+      const range = sel.getRangeAt(0);
+      const strong = document.createElement('strong');
+      try{ strong.appendChild(range.extractContents()); range.insertNode(strong); }
+      catch(e){ document.execCommand('bold'); }
+      boldToolbar.style.display='none';
+    }
+
+    // Export
+    document.getElementById('exportBtn').addEventListener('click',exportPDF);
+    function exportPDF(){ window.print(); }
+
+    // Helpers
+    function placeCaret(el){ el.focus(); }
+
+    // Initial render
+    renderResume();
+    updateLastSaved();
+  </script>
+</body>
+</html>
