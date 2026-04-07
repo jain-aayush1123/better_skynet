@@ -428,6 +428,29 @@ function reducer(state, action) {
       return setIn(state, ['sections'], removeAt(state.sections, sectionIdx))
     }
 
+    case 'MOVE_SECTION': {
+      const { sectionIdx, direction } = action
+      const secs = state.sections
+      if (!secs || secs.length <= 1) return state
+      if (direction === 'up') {
+        if (sectionIdx <= 0) return state
+        const a = [...secs]
+        const tmp = a[sectionIdx - 1]
+        a[sectionIdx - 1] = a[sectionIdx]
+        a[sectionIdx] = tmp
+        return setIn(state, ['sections'], a)
+      }
+      if (direction === 'down') {
+        if (sectionIdx >= secs.length - 1) return state
+        const a = [...secs]
+        const tmp = a[sectionIdx + 1]
+        a[sectionIdx + 1] = a[sectionIdx]
+        a[sectionIdx] = tmp
+        return setIn(state, ['sections'], a)
+      }
+      return state
+    }
+
     default:
       return state
   }
@@ -598,6 +621,28 @@ export default function App() {
                       <SectionHeader>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
+                            {si > 0 && (
+                              <button
+                                className="ctrl-btn subtle"
+                                title="Move section up"
+                                aria-label={`Move section ${section.label} up`}
+                                onClick={() => dispatch({ type: 'MOVE_SECTION', sectionIdx: si, direction: 'up' })}
+                                style={{ color: '#fff', border: 'none', background: 'transparent', fontSize: 14, padding: '0 6px' }}
+                              >
+                                ↑
+                              </button>
+                            )}
+                            {si < sections.length - 1 && (
+                              <button
+                                className="ctrl-btn subtle"
+                                title="Move section down"
+                                aria-label={`Move section ${section.label} down`}
+                                onClick={() => dispatch({ type: 'MOVE_SECTION', sectionIdx: si, direction: 'down' })}
+                                style={{ color: '#fff', border: 'none', background: 'transparent', fontSize: 14, padding: '0 6px' }}
+                              >
+                                ↓
+                              </button>
+                            )}
                             <button
                               className="ctrl-btn subtle"
                               title="Remove section"
