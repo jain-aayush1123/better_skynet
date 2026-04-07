@@ -138,11 +138,13 @@ function BoldToolbar() {
 
 // ─── ROW CONTROLS (add / remove) ──────────────────────────────────────────────
 
-function RowControls({ onAdd, onRemove, canRemove }) {
+function RowControls({ onAdd, onRemove, canRemove, onMoveUp, onMoveDown }) {
   return (
     <td className="no-print" style={{ width: 1, whiteSpace: 'nowrap', verticalAlign: 'middle', paddingLeft: 4 }}>
       <button className="ctrl-btn" onClick={onAdd} title="Add row below">+</button>
-      {canRemove && <button className="ctrl-btn danger" onClick={onRemove} title="Remove row">×</button>}
+      {canRemove && onRemove && <button className="ctrl-btn" onClick={onRemove} title="Remove row">×</button>}
+      {onMoveUp && <button className="ctrl-btn subtle" onClick={onMoveUp} title="Move up">↑</button>}
+      {onMoveDown && <button className="ctrl-btn subtle" onClick={onMoveDown} title="Move down">↓</button>}
     </td>
   )
 }
@@ -228,7 +230,10 @@ function BucketTable({ sectionIdx, section, dispatch, withYear }) {
                       onAdd={() => addPoint(bi, pi)}
                       onRemove={() => removePoint(bi, pi)}
                       canRemove={bucket.points.length > 1}
+                      onMoveUp={() => dispatch({ type: 'MOVE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi, direction: 'up' })}
+                      onMoveDown={() => dispatch({ type: 'MOVE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi, direction: 'down' })}
                     />
+
                   </tr>
                 ))}
               </React.Fragment>
@@ -332,6 +337,29 @@ function reducer(state, action) {
       const points = state.sections[sectionIdx].buckets[bucketIdx].points
       if (points.length <= 1) return state
       return setIn(state, ['sections', sectionIdx, 'buckets', bucketIdx, 'points'], removeAt(points, pointIdx))
+    }
+
+    case 'MOVE_POINT': {
+      const { sectionIdx, bucketIdx, pointIdx, direction } = action
+      const points = state.sections[sectionIdx].buckets[bucketIdx].points
+      if (!points || points.length <= 1) return state
+      if (direction === 'up') {
+        if (pointIdx <= 0) return state
+        const a = [...points]
+        const tmp = a[pointIdx - 1]
+        a[pointIdx - 1] = a[pointIdx]
+        a[pointIdx] = tmp
+        return setIn(state, ['sections', sectionIdx, 'buckets', bucketIdx, 'points'], a)
+      }
+      if (direction === 'down') {
+        if (pointIdx >= points.length - 1) return state
+        const a = [...points]
+        const tmp = a[pointIdx + 1]
+        a[pointIdx + 1] = a[pointIdx]
+        a[pointIdx] = tmp
+        return setIn(state, ['sections', sectionIdx, 'buckets', bucketIdx, 'points'], a)
+      }
+      return state
     }
 
     case 'UPDATE_POINT':
