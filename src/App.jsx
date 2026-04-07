@@ -1,263 +1,501 @@
-import React, {useState, useEffect, useRef} from 'react'
+import React, { useState, useRef, useEffect, useCallback } from 'react'
 
-const initialData = {
-  header:{name:'RAHUL SHARMA', roll:'MBA/0042/27', instLine1:'Indian Institute of Management Calcutta', instLine2:'PLACEMENT OFFICE'},
-  tags:['PPO @ CONSULTING CO.','QUANT 99.5%ILE','CULTURAL SECRETARY'],
-  academic:[
-    {degree:'MBA (PGP)', institute:'IIM Calcutta', score:'8.7/10 CGPA', year:'2027'},
-    {degree:'Class XII (Science)', institute:"St. Xavier's School", score:'95%', year:'2019'},
-    {degree:'Class X', institute:"St. Xavier's School", score:'96%', year:'2017'}
-  ],
-  distinctions:[
-    {bucket:'Competitive Exams',points:['CAT 99.5%ile, AIR 45','JEE Main AIR 1200','National Olympiad finalist'],year:['2020','2016','2015']},
-    {bucket:'Awards & Honors',points:['Top 5 case competition winner','Best Delegate Model UN','Scholarship 2.9L+ award'],year:['2023','2022','2021']},
-    {bucket:'Leadership',points:['Student body president','Led CSR initiative across 5 villages','Organised annual fest: 10k attendees'],year:['2022','2021','2020']}
-  ],
-  ftExp:{totalMonths:'34 Months',company:{name:'Alpha Analytics Pvt Ltd',role:'Senior Analyst',range:'Jul 2020 - Present'},buckets:[
-    {bucket:'Stakeholder Engagement',points:['Owned client relationships for 3 accounts','Presented monthly KPIs to CXOs','Managed cross-functional teams of 8']},
-    {bucket:'Operational Excellence',points:['Reduced process time by 22%','Standardised SOPs across 4 teams','Implemented audit controls']},
-    {bucket:'Reliability & Cost Optimisation',points:['Cut infrastructure costs by 18%','SLAs improved to 99.9% uptime','Negotiated vendor contracts saving 2.2L+']},
-    {bucket:'Automation & Performance',points:['Built ETL reducing latency by 60%','Automated reports saving 50+ hours/month','Deployed monitoring dashboards']}
-  ]},
-  internExp:{company:{name:'Beta Labs',role:'Product Intern',range:'May 2019 - Jul 2019'},buckets:[{bucket:'Go-to-Market & User Growth',points:['Launched referral program increasing users by 12%','Led A/B tests for onboarding flows','Managed influencer campaigns']}]},
-  por:{buckets:[{bucket:'Cultural Secretary',points:['Coordinated 30 events','Managed budget of 3L+','Built volunteer team of 50'],year:['2022','2021','2020']}]},
-  extra:{buckets:[{bucket:'Campus Contributions',points:['Mentored 20 juniors','Started peer tutoring program','Organised career workshops'],year:['2023','2022','2021']},{bucket:'Intellectual & Cultural Interests',points:['Creative writing: published 5 articles','Classical music (violin)','Photography exhibitions: 2 solo shows'],year:['2022','2021','2020']}]},
-  footer:{email:'rahul.sharma@example.com',inst:'Indian Institute of Management Calcutta'}
+// ─── CONSTANTS ───────────────────────────────────────────────────────────────
+
+const BLUE = '#00467F'
+const GRAY_SEC = '#DCE6F1'
+const GRAY_LIGHT = '#F2F2F2'
+
+const SECTION_TYPES = {
+  ACADEMIC: 'academic',
+  BUCKET: 'bucket',         // bucket + points, no year
+  BUCKET_YEAR: 'bucketYear', // bucket + points + year per point
+  FT_EXP: 'ftExp',          // has company sub-header + buckets, no year
+  INTERN_EXP: 'internExp',  // has company sub-header + buckets, no year
 }
 
-export default function App(){
-  const [resumeData, setResumeData] = useState(initialData)
-  const [lastSaved, setLastSaved] = useState(new Date())
-  const toolbarRef = useRef(null)
+const makePoint  = (text = '', year = '') => ({ text, year })
+const makeBucket = (name = '', withYear = false) => ({
+  name,
+  points: [makePoint()],
+  ...(withYear ? {} : {}),
+})
 
-  useEffect(()=>{
-    const onSel = ()=>{
-      const sel = document.getSelection();
-      if(!sel || sel.isCollapsed) { if(toolbarRef.current) toolbarRef.current.style.display='none'; return }
-      const node = sel.anchorNode && sel.anchorNode.parentElement
-      if(node && node.classList && node.classList.contains('editable')){
-        const rect = sel.getRangeAt(0).getBoundingClientRect();
-        if(toolbarRef.current){
-          toolbarRef.current.style.top = (rect.top - 40 + window.scrollY) + 'px'
-          toolbarRef.current.style.left = (rect.left + window.scrollX) + 'px'
-          toolbarRef.current.style.display='block'
-        }
-      } else if(toolbarRef.current) toolbarRef.current.style.display='none'
+// Sections that carry a year column on each point
+const YEAR_SECTIONS = new Set(['distinctions', 'por', 'extra'])
+
+const makeSection = (id, label, type) => ({ id, label, type, buckets: [], company: null })
+
+const INITIAL_SECTIONS = [
+  { id: 'distinctions', label: 'Academic Distinctions & Co-Curricular Achievements', type: SECTION_TYPES.BUCKET_YEAR, buckets: [], company: null },
+  { id: 'ftExp',        label: 'Industry Experience (Full Time)', type: SECTION_TYPES.FT_EXP, buckets: [], company: { name: '', role: '', range: '', totalMonths: '' } },
+  { id: 'internExp',    label: 'Industry Experience (Intern)',    type: SECTION_TYPES.INTERN_EXP, buckets: [], company: { name: '', role: '', range: '' } },
+  { id: 'por',          label: 'Position Of Responsibility',      type: SECTION_TYPES.BUCKET_YEAR, buckets: [], company: null },
+  { id: 'extra',        label: 'Extra-Curricular Achievements',   type: SECTION_TYPES.BUCKET_YEAR, buckets: [], company: null },
+]
+
+const INITIAL_STATE = {
+  header: { name: '', roll: '', instLine1: '', instLine2: '' },
+  tags: ['', '', ''],
+  academic: [{ degree: '', institute: '', score: '', year: '' }],
+  sections: INITIAL_SECTIONS,
+  footer: { email: '', inst: '' },
+}
+
+// ─── IMMUTABLE HELPERS ────────────────────────────────────────────────────────
+
+function setIn(obj, path, value) {
+  if (path.length === 0) return value
+  const [head, ...tail] = path
+  if (Array.isArray(obj)) {
+    const copy = [...obj]
+    copy[head] = setIn(copy[head], tail, value)
+    return copy
+  }
+  return { ...obj, [head]: setIn(obj[head], tail, value) }
+}
+
+function removeAt(arr, idx) { return arr.filter((_, i) => i !== idx) }
+function insertAt(arr, idx, item) { const a = [...arr]; a.splice(idx + 1, 0, item); return a }
+
+// ─── INLINE EDITABLE CELL ────────────────────────────────────────────────────
+
+function Editable({ value, onChange, style = {}, className = '', multiline = false }) {
+  const ref = useRef(null)
+  const saved = useRef(value)
+
+  // Sync DOM when value changes from outside (e.g. add/remove row)
+  useEffect(() => {
+    if (ref.current && ref.current.innerHTML !== value) {
+      ref.current.innerHTML = value
+      saved.current = value
     }
-    document.addEventListener('selectionchange',onSel)
-    return ()=>document.removeEventListener('selectionchange',onSel)
-  },[])
+  }, [value])
 
-  function updateLastSaved(){ setLastSaved(new Date()) }
-
-  function saveField(path, value){
-    // path: array of keys/indexes to update
-    setResumeData(prev=>{
-      const copy = JSON.parse(JSON.stringify(prev))
-      let cur = copy
-      for(let i=0;i<path.length-1;i++) cur = cur[path[i]]
-      cur[path[path.length-1]] = value
-      return copy
-    })
-    updateLastSaved()
+  function handleBlur() {
+    const html = ref.current?.innerHTML ?? ''
+    if (html !== saved.current) { saved.current = html; onChange(html) }
   }
 
-  function onEditableBlur(e){
-    const el = e.target
-    const text = el.innerHTML.replace(/^•\s*/,'').trim()
-    const ds = el.dataset
-    if(ds.section==='header') saveField(['header', ds.field], text)
-    else if(ds.section==='tags'){
-      const idx = parseInt(ds.index,10); saveField(['tags', idx], text)
-    } else if(ds.section==='academic'){
-      const r = parseInt(ds.row,10); saveField(['academic', r, ds.col], text)
-    } else if(ds.section==='distinctions'){
-      const b = parseInt(ds.bucket,10); const r = parseInt(ds.row,10)
-      if(ds.col==='year') saveField(['distinctions',b,'year',r], text)
-      else saveField(['distinctions',b,'points',r], text.replace(/^•\s*/,''))
-    } else if(ds.section==='ftExp'){
-      if(ds.field==='totalMonths') saveField(['ftExp','totalMonths'], text)
-      else if(ds.child==='company') saveField(['ftExp','company', ds.key], text)
-      else { const b=parseInt(ds.bucket,10); const r=parseInt(ds.row,10); saveField(['ftExp','buckets',b,'points',r], text.replace(/^•\s*/,'')) }
-    } else if(ds.section==='internExp'){
-      if(ds.child==='company') saveField(['internExp','company', ds.key], text)
-      else { const b=parseInt(ds.bucket,10); const r=parseInt(ds.row,10); saveField(['internExp','buckets',b,'points',r], text.replace(/^•\s*/,'')) }
-    } else if(ds.section==='por'){
-      const b=parseInt(ds.bucket,10); const r=parseInt(ds.row,10)
-      if(ds.col==='year') saveField(['por','buckets',b,'year',r], text)
-      else saveField(['por','buckets',b,'points',r], text.replace(/^•\s*/,''))
-    } else if(ds.section==='extra'){
-      const b=parseInt(ds.bucket,10); const r=parseInt(ds.row,10)
-      if(ds.col==='year') saveField(['extra','buckets',b,'year',r], text)
-      else saveField(['extra','buckets',b,'points',r], text.replace(/^•\s*/,''))
-    } else if(ds.section==='footer') saveField(['footer', ds.field], text)
-  }
-
-  function addRow(section,bucket,row){
-    setResumeData(prev=>{
-      const copy = JSON.parse(JSON.stringify(prev))
-      const target = getBucketRef(copy,section,bucket)
-      if(!target) return prev
-      if(target.points.length>=5) return prev
-      target.points.splice(row+1,0,'')
-      if(target.year) target.year.splice(row+1,0,'')
-      return copy
-    })
-    updateLastSaved()
-  }
-  function removeRow(section,bucket,row){
-    setResumeData(prev=>{
-      const copy = JSON.parse(JSON.stringify(prev))
-      const target = getBucketRef(copy,section,bucket)
-      if(!target) return prev
-      if(target.points.length<=1) return prev
-      target.points.splice(row,1)
-      if(target.year) target.year.splice(row,1)
-      return copy
-    })
-    updateLastSaved()
-  }
-  function addBucket(section){
-    setResumeData(prev=>{
-      const copy = JSON.parse(JSON.stringify(prev))
-      const arr = getSectionBuckets(copy,section)
-      if(!arr) return prev
-      arr.push(section==='distinctions' || section==='por' || section==='extra' ? {bucket:'New Bucket', points:['','',''], year:['','','']} : {bucket:'New Bucket', points:['','','']})
-      return copy
-    })
-    updateLastSaved()
-  }
-  function removeBucket(section,bucket){
-    setResumeData(prev=>{
-      const copy = JSON.parse(JSON.stringify(prev))
-      const arr = getSectionBuckets(copy,section)
-      if(!arr || arr.length<=1) return prev
-      arr.splice(bucket,1)
-      return copy
-    })
-    updateLastSaved()
-  }
-
-  function getBucketRef(obj,section,bucket){
-    if(section==='distinctions') return obj.distinctions[bucket]
-    if(section==='ftExp') return obj.ftExp.buckets[bucket]
-    if(section==='internExp') return obj.internExp.buckets[bucket]
-    if(section==='por') return obj.por.buckets[bucket]
-    if(section==='extra') return obj.extra.buckets[bucket]
-    return null
-  }
-  function getSectionBuckets(obj,section){
-    if(section==='distinctions') return obj.distinctions
-    if(section==='ftExp') return obj.ftExp.buckets
-    if(section==='internExp') return obj.internExp.buckets
-    if(section==='por') return obj.por.buckets
-    if(section==='extra') return obj.extra.buckets
-    return null
-  }
-
-  function boldSelection(){
-    try{ document.execCommand('bold') }catch(e){}
-    if(toolbarRef.current) toolbarRef.current.style.display='none'
-  }
-  function exportPDF(){ window.print() }
-
-  // Small helper to render buckets
-  function renderBuckets(section, hasYear){
-    const data = getSectionBuckets(resumeData,section)
-    return (
-      <div>
-        <table className="bucket-table">
-          <tbody>
-            {data.map((bucket,i)=>{
-              const rows = Math.max(1,bucket.points.length)
-              return (
-                <React.Fragment key={i}>
-                  {Array.from({length:rows}).map((_,r)=>{
-                    return (
-                      <tr key={r}>
-                        {r===0 && (
-                          <td className="bucket-name" rowSpan={rows}>
-                            <div>
-                              <span className="editable" contentEditable suppressContentEditableWarning data-section={section} data-bucket={i} data-row={0} onBlur={onEditableBlur}>{bucket.bucket}</span>
-                              <div style={{marginTop:6}}>
-                                <button className="control-btn remove-btn" onClick={()=>removeBucket(section,i)}>× Remove Bucket</button>
-                              </div>
-                            </div>
-                          </td>
-                        )}
-                        <td className="points-cell"><span className="editable" contentEditable suppressContentEditableWarning data-section={section} data-bucket={i} data-row={r} onBlur={onEditableBlur}>• {bucket.points[r]||''}</span></td>
-                        {hasYear && <td className="year-col"><span className="editable" contentEditable suppressContentEditableWarning data-section={section} data-bucket={i} data-row={r} data-col="year" onBlur={onEditableBlur}>{(bucket.year && bucket.year[r])||''}</span></td>}
-                        <td style={{width:1,whiteSpace:'nowrap'}}>
-                          <span className="controls"><button className="control-btn" onClick={()=>addRow(section,i,r)}>[+]</button><button className="control-btn remove-btn" onClick={()=>removeRow(section,i,r)}>×</button></span>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </React.Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-        <div className="add-bucket" onClick={()=>addBucket(section)}>+ Add Bucket</div>
-      </div>
-    )
+  function handleKeyDown(e) {
+    if (!multiline && e.key === 'Enter') { e.preventDefault(); ref.current?.blur() }
   }
 
   return (
+    <span
+      ref={ref}
+      contentEditable
+      suppressContentEditableWarning
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+      className={`editable ${className}`}
+      style={{ display: 'inline-block', minWidth: 4, outline: 'none', ...style }}
+      dangerouslySetInnerHTML={{ __html: value }}
+    />
+  )
+}
+
+// ─── BOLD TOOLBAR ─────────────────────────────────────────────────────────────
+
+function BoldToolbar() {
+  const ref = useRef(null)
+
+  useEffect(() => {
+    function onSel() {
+      const sel = window.getSelection()
+      if (!sel || sel.isCollapsed || !sel.anchorNode) { hide(); return }
+      const node = sel.anchorNode.parentElement?.closest?.('.editable')
+      if (!node) { hide(); return }
+      const rect = sel.getRangeAt(0).getBoundingClientRect()
+      if (ref.current) {
+        ref.current.style.display = 'block'
+        ref.current.style.top  = `${rect.top + window.scrollY - 38}px`
+        ref.current.style.left = `${rect.left + window.scrollX}px`
+      }
+    }
+    function hide() { if (ref.current) ref.current.style.display = 'none' }
+    document.addEventListener('selectionchange', onSel)
+    return () => document.removeEventListener('selectionchange', onSel)
+  }, [])
+
+  function bold() { document.execCommand('bold'); if (ref.current) ref.current.style.display = 'none' }
+
+  return (
+    <div ref={ref} style={{
+      position: 'absolute', display: 'none', zIndex: 1000,
+      background: '#fff', border: '1px solid #ccc', borderRadius: 4, padding: '2px 6px',
+    }}>
+      <button onClick={bold} style={{ fontWeight: 'bold', border: 'none', background: 'none', cursor: 'pointer', fontSize: 13 }}>B</button>
+    </div>
+  )
+}
+
+// ─── ROW CONTROLS (add / remove) ──────────────────────────────────────────────
+
+function RowControls({ onAdd, onRemove, canRemove }) {
+  return (
+    <td className="no-print" style={{ width: 1, whiteSpace: 'nowrap', verticalAlign: 'middle', paddingLeft: 4 }}>
+      <button className="ctrl-btn" onClick={onAdd} title="Add row below">+</button>
+      {canRemove && <button className="ctrl-btn danger" onClick={onRemove} title="Remove row">×</button>}
+    </td>
+  )
+}
+
+// ─── SECTION HEADER ───────────────────────────────────────────────────────────
+
+function SectionHeader({ children }) {
+  return (
+    <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 6 }}>
+      <tbody>
+        <tr>
+          <td style={{ background: BLUE, color: '#fff', fontWeight: 'bold', fontSize: 9.5, padding: '3px 6px', textTransform: 'uppercase' }}>
+            {children}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  )
+}
+
+// ─── BUCKET TABLE ─────────────────────────────────────────────────────────────
+// Generic renderer for any section that has buckets (with or without year col)
+
+function BucketTable({ sectionIdx, section, dispatch, withYear }) {
+  const { buckets, id } = section
+
+  function updateBucketName(bi, val) {
+    dispatch({ type: 'UPDATE_BUCKET_NAME', sectionIdx, bucketIdx: bi, value: val })
+  }
+  function updatePoint(bi, pi, val) {
+    dispatch({ type: 'UPDATE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi, field: 'text', value: val })
+  }
+  function updateYear(bi, pi, val) {
+    dispatch({ type: 'UPDATE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi, field: 'year', value: val })
+  }
+  function addPoint(bi, pi)    { dispatch({ type: 'ADD_POINT',    sectionIdx, bucketIdx: bi, afterIdx: pi }) }
+  function removePoint(bi, pi) { dispatch({ type: 'REMOVE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi }) }
+  function removeBucket(bi)    { dispatch({ type: 'REMOVE_BUCKET', sectionIdx, bucketIdx: bi }) }
+  function addBucket()         { dispatch({ type: 'ADD_BUCKET', sectionIdx, withYear }) }
+
+  return (
     <div>
-      <button className="export-btn" onClick={exportPDF}>Export PDF</button>
-      <div className="page-wrap">
-        <div className="card">
-          <table className="header-table">
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 9 }}>
+        <tbody>
+          {buckets.map((bucket, bi) => {
+            const rowBg = bi % 2 === 0 ? '#fff' : GRAY_SEC
+            return (
+              <React.Fragment key={bi}>
+                {bucket.points.map((point, pi) => (
+                  <tr key={pi} style={{ background: rowBg }}>
+                    {pi === 0 && (
+                      <td
+                        rowSpan={bucket.points.length}
+                        style={{
+                          width: 90, fontWeight: 'bold', textAlign: 'center', verticalAlign: 'middle',
+                          border: '1px solid #aaa', padding: '3px 5px', background: rowBg,
+                        }}
+                      >
+                        <Editable value={bucket.name} onChange={v => updateBucketName(bi, v)} />
+                        <div className="no-print" style={{ marginTop: 4 }}>
+                          <button className="ctrl-btn danger" onClick={() => removeBucket(bi)} style={{ fontSize: 10 }}>
+                            × bucket
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                    <td style={{ border: '1px solid #aaa', padding: '2px 5px', verticalAlign: 'middle' }}>
+                      <span style={{ marginRight: 4 }}>•</span>
+                      <Editable value={point.text} onChange={v => updatePoint(bi, pi, v)} style={{ width: 'calc(100% - 12px)' }} multiline />
+                    </td>
+                    {withYear && (
+                      <td style={{ width: 50, border: '1px solid #aaa', padding: '2px 4px', textAlign: 'center', verticalAlign: 'middle' }}>
+                        <Editable value={point.year} onChange={v => updateYear(bi, pi, v)} style={{ width: '100%', textAlign: 'center' }} />
+                      </td>
+                    )}
+                    <RowControls
+                      onAdd={() => addPoint(bi, pi)}
+                      onRemove={() => removePoint(bi, pi)}
+                      canRemove={bucket.points.length > 1}
+                    />
+                  </tr>
+                ))}
+              </React.Fragment>
+            )
+          })}
+        </tbody>
+      </table>
+      <div className="no-print" style={{ marginTop: 4 }}>
+        <button className="ctrl-btn add-bucket" onClick={addBucket}>+ Add Bucket</button>
+      </div>
+    </div>
+  )
+}
+
+// ─── COMPANY SUB-HEADER ───────────────────────────────────────────────────────
+
+function CompanyHeader({ company, sectionIdx, dispatch }) {
+  function update(key, val) {
+    dispatch({ type: 'UPDATE_COMPANY', sectionIdx, key, value: val })
+  }
+  return (
+    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 9 }}>
+      <tbody>
+        <tr style={{ background: GRAY_SEC }}>
+          <td style={{ border: '1px solid #aaa', padding: '3px 6px', fontWeight: 'bold', width: '34%' }}>
+            <Editable value={company.name} onChange={v => update('name', v)} />
+          </td>
+          <td style={{ border: '1px solid #aaa', padding: '3px 6px', fontWeight: 'bold', textAlign: 'center', width: '33%' }}>
+            <Editable value={company.role} onChange={v => update('role', v)} />
+          </td>
+          <td style={{ border: '1px solid #aaa', padding: '3px 6px', fontWeight: 'bold', textAlign: 'right', width: '33%' }}>
+            <Editable value={company.range} onChange={v => update('range', v)} />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  )
+}
+
+// ─── REDUCER ──────────────────────────────────────────────────────────────────
+
+function reducer(state, action) {
+  switch (action.type) {
+
+    case 'UPDATE_HEADER':
+      return setIn(state, ['header', action.field], action.value)
+
+    case 'UPDATE_TAG':
+      return setIn(state, ['tags', action.idx], action.value)
+
+    case 'ADD_TAG':
+      return setIn(state, ['tags'], [...state.tags, ''])
+
+    case 'REMOVE_TAG':
+      return state.tags.length <= 1 ? state : setIn(state, ['tags'], removeAt(state.tags, action.idx))
+
+    case 'UPDATE_ACADEMIC':
+      return setIn(state, ['academic', action.rowIdx, action.col], action.value)
+
+    case 'ADD_ACADEMIC_ROW':
+      return setIn(state, ['academic'], insertAt(state.academic, action.afterIdx, { degree: '', institute: '', score: '', year: '' }))
+
+    case 'REMOVE_ACADEMIC_ROW':
+      return state.academic.length <= 1 ? state : setIn(state, ['academic'], removeAt(state.academic, action.rowIdx))
+
+    case 'UPDATE_FOOTER':
+      return setIn(state, ['footer', action.field], action.value)
+
+    case 'UPDATE_SECTION_LABEL':
+      return setIn(state, ['sections', action.sectionIdx, 'label'], action.value)
+
+    case 'UPDATE_COMPANY':
+      return setIn(state, ['sections', action.sectionIdx, 'company', action.key], action.value)
+
+    case 'ADD_BUCKET': {
+      const { sectionIdx, withYear } = action
+      const bucket = { name: '', points: [makePoint()] }
+      const buckets = [...state.sections[sectionIdx].buckets, bucket]
+      return setIn(state, ['sections', sectionIdx, 'buckets'], buckets)
+    }
+
+    case 'REMOVE_BUCKET': {
+      const { sectionIdx, bucketIdx } = action
+      const buckets = state.sections[sectionIdx].buckets
+      if (buckets.length <= 1) return state
+      return setIn(state, ['sections', sectionIdx, 'buckets'], removeAt(buckets, bucketIdx))
+    }
+
+    case 'UPDATE_BUCKET_NAME':
+      return setIn(state, ['sections', action.sectionIdx, 'buckets', action.bucketIdx, 'name'], action.value)
+
+    case 'ADD_POINT': {
+      const { sectionIdx, bucketIdx, afterIdx } = action
+      const points = state.sections[sectionIdx].buckets[bucketIdx].points
+      if (points.length >= 6) return state
+      return setIn(state, ['sections', sectionIdx, 'buckets', bucketIdx, 'points'], insertAt(points, afterIdx, makePoint()))
+    }
+
+    case 'REMOVE_POINT': {
+      const { sectionIdx, bucketIdx, pointIdx } = action
+      const points = state.sections[sectionIdx].buckets[bucketIdx].points
+      if (points.length <= 1) return state
+      return setIn(state, ['sections', sectionIdx, 'buckets', bucketIdx, 'points'], removeAt(points, pointIdx))
+    }
+
+    case 'UPDATE_POINT':
+      return setIn(state, ['sections', action.sectionIdx, 'buckets', action.bucketIdx, 'points', action.pointIdx, action.field], action.value)
+
+    default:
+      return state
+  }
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────────
+
+export default function App() {
+  const [state, dispatch] = React.useReducer(reducer, INITIAL_STATE)
+  const [lastSaved, setLastSaved] = useState(null)
+
+  const wrappedDispatch = useCallback((action) => {
+    dispatch(action)
+    setLastSaved(new Date())
+  }, [])
+
+  const { header, tags, academic, sections, footer } = state
+
+  return (
+    <div style={{ fontFamily: 'Arial, sans-serif', position: 'relative' }}>
+      <style>{`
+        .editable:hover  { outline: 2px solid #90CAF9; border-radius: 2px; }
+        .editable:focus  { outline: 2px solid #1565C0; background: #FFFDE7; border-radius: 2px; }
+        .ctrl-btn        { font-size: 10px; padding: 1px 5px; cursor: pointer; border: 1px solid #bbb; background: #f5f5f5; border-radius: 3px; margin: 1px; }
+        .ctrl-btn:hover  { background: #e0e0e0; }
+        .ctrl-btn.danger { color: #c62828; border-color: #c62828; }
+        .ctrl-btn.add-bucket { font-size: 10px; padding: 2px 8px; }
+        @media print {
+          .no-print { display: none !important; }
+          .export-btn, .last-saved { display: none !important; }
+          body { margin: 0; }
+          .page-wrap { padding: 0 !important; }
+          .card { box-shadow: none !important; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+      `}</style>
+
+      {/* Toolbar */}
+      <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 16px', background: '#f5f5f5', borderBottom: '1px solid #ddd', position: 'sticky', top: 0, zIndex: 100 }}>
+        <button onClick={() => window.print()} style={{ padding: '4px 16px', background: BLUE, color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' }}>
+          Export PDF
+        </button>
+        {lastSaved && (
+          <span style={{ fontSize: 11, color: '#777' }}>Last saved: {lastSaved.toLocaleTimeString()}</span>
+        )}
+      </div>
+
+      <BoldToolbar />
+
+      {/* A4 Card */}
+      <div className="page-wrap" style={{ padding: '12px 16px', maxWidth: 794, margin: '0 auto' }}>
+        <div className="card" style={{ fontSize: 9.5 }}>
+
+          {/* ── HEADER ── */}
+          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 2 }}>
             <tbody>
               <tr>
-                <td style={{width:120}}>&nbsp;</td>
-                <td style={{textAlign:'center'}}><div className="inst-small"><span className="editable" contentEditable suppressContentEditableWarning data-section="header" data-field="instLine1" onBlur={onEditableBlur}>{resumeData.header.instLine1}</span><br/><span className="editable" contentEditable suppressContentEditableWarning data-section="header" data-field="instLine2" onBlur={onEditableBlur}>{resumeData.header.instLine2}</span></div></td>
-                <td style={{width:220,textAlign:'right'}}><div className="name-block"><span className="editable" contentEditable suppressContentEditableWarning data-section="header" data-field="name" onBlur={onEditableBlur}>{resumeData.header.name}</span></div><div className="roll-block"><span className="editable" contentEditable suppressContentEditableWarning data-section="header" data-field="roll" onBlur={onEditableBlur}>{resumeData.header.roll}</span></div></td>
+                <td style={{ width: 120 }} />
+                <td style={{ textAlign: 'center', color: '#555', fontSize: 9 }}>
+                  <Editable value={header.instLine1} onChange={v => wrappedDispatch({ type: 'UPDATE_HEADER', field: 'instLine1', value: v })} />
+                  <br />
+                  <Editable value={header.instLine2} onChange={v => wrappedDispatch({ type: 'UPDATE_HEADER', field: 'instLine2', value: v })} />
+                </td>
+                <td style={{ width: 220, textAlign: 'right' }}>
+                  <div style={{ fontWeight: 'bold', fontSize: 13 }}>
+                    <Editable value={header.name} onChange={v => wrappedDispatch({ type: 'UPDATE_HEADER', field: 'name', value: v })} />
+                  </div>
+                  <div style={{ fontSize: 9.5 }}>
+                    <Editable value={header.roll} onChange={v => wrappedDispatch({ type: 'UPDATE_HEADER', field: 'roll', value: v })} />
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
-          <div className="hr-dark" />
+          <div style={{ borderTop: '2px solid #000', marginBottom: 3 }} />
 
-          <table className="tag-table"><tbody><tr>{resumeData.tags.map((t,i)=>(<td key={i}><span className="editable" contentEditable suppressContentEditableWarning data-section="tags" data-index={i} onBlur={onEditableBlur}>{t}</span></td>))}</tr></tbody></table>
-
-          <table className="section-header"><tbody><tr className="section-header"><td>Academic Profile</td></tr></tbody></table>
-          <table className="academic">
-            <thead><tr className="section-subhead"><th>Degree/Exam</th><th>Board/Institute</th><th>%/CGPA</th><th>Year</th></tr></thead>
-            <tbody>{resumeData.academic.map((r,i)=> (
-              <tr key={i} className={i%2===0?'row-odd':'row-even'}>
-                <td><span className="editable" contentEditable suppressContentEditableWarning data-section="academic" data-row={i} data-col="degree" onBlur={onEditableBlur}>{r.degree}</span></td>
-                <td><span className="editable" contentEditable suppressContentEditableWarning data-section="academic" data-row={i} data-col="institute" onBlur={onEditableBlur}>{r.institute}</span></td>
-                <td><span className="editable" contentEditable suppressContentEditableWarning data-section="academic" data-row={i} data-col="score" onBlur={onEditableBlur}>{r.score}</span></td>
-                <td><span className="editable" contentEditable suppressContentEditableWarning data-section="academic" data-row={i} data-col="year" onBlur={onEditableBlur}>{r.year}</span></td>
+          {/* ── TAG BAR ── */}
+          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 4 }}>
+            <tbody>
+              <tr>
+                {tags.map((tag, i) => (
+                  <td key={i} style={{ background: BLUE, color: '#fff', fontWeight: 'bold', textAlign: 'center', padding: '3px 6px', border: '1px solid #fff', fontSize: 9 }}>
+                    <Editable value={tag} onChange={v => wrappedDispatch({ type: 'UPDATE_TAG', idx: i, value: v })} style={{ color: '#fff' }} />
+                    {tags.length > 1 && (
+                      <button className="no-print ctrl-btn danger" onClick={() => wrappedDispatch({ type: 'REMOVE_TAG', idx: i })} style={{ marginLeft: 4, fontSize: 9, padding: '0 3px' }}>×</button>
+                    )}
+                  </td>
+                ))}
+                <td className="no-print" style={{ width: 1, whiteSpace: 'nowrap' }}>
+                  <button className="ctrl-btn" onClick={() => wrappedDispatch({ type: 'ADD_TAG' })}>+ tag</button>
+                </td>
               </tr>
-            ))}</tbody>
+            </tbody>
           </table>
 
-          <table className="section-header"><tbody><tr className="section-header"><td>Academic Distinctions & Co-Curricular Achievements</td></tr></tbody></table>
-          {renderBuckets('distinctions', true)}
+          {/* ── ACADEMIC PROFILE ── */}
+          <SectionHeader>Academic Profile</SectionHeader>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 9, marginTop: 1 }}>
+            <thead>
+              <tr style={{ background: GRAY_SEC }}>
+                {['Degree/Exam', 'Board/Institute', '%/CGPA', 'Year'].map(h => (
+                  <th key={h} style={{ border: '1px solid #aaa', padding: '3px 6px', textAlign: 'center' }}>{h}</th>
+                ))}
+                <th className="no-print" style={{ width: 1 }} />
+              </tr>
+            </thead>
+            <tbody>
+              {academic.map((row, i) => (
+                <tr key={i} style={{ background: i % 2 === 0 ? '#fff' : GRAY_LIGHT }}>
+                  {['degree', 'institute', 'score', 'year'].map(col => (
+                    <td key={col} style={{ border: '1px solid #aaa', padding: '2px 6px', textAlign: 'center' }}>
+                      <Editable value={row[col]} onChange={v => wrappedDispatch({ type: 'UPDATE_ACADEMIC', rowIdx: i, col, value: v })} />
+                    </td>
+                  ))}
+                  <RowControls
+                    onAdd={() => wrappedDispatch({ type: 'ADD_ACADEMIC_ROW', afterIdx: i })}
+                    onRemove={() => wrappedDispatch({ type: 'REMOVE_ACADEMIC_ROW', rowIdx: i })}
+                    canRemove={academic.length > 1}
+                  />
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
-          <table className="section-header"><tbody><tr className="section-header"><td>INDUSTRY EXPERIENCE (FULL TIME) <span style={{float:'right'}}><span className="editable" contentEditable suppressContentEditableWarning data-section="ftExp" data-field="totalMonths" onBlur={onEditableBlur}>{resumeData.ftExp.totalMonths}</span></span></td></tr></tbody></table>
-          <table className="section-subhead"><tbody><tr className="section-subhead"><td><span className="editable" contentEditable suppressContentEditableWarning data-section="ftExp" data-child="company" data-key="name" onBlur={onEditableBlur}>{resumeData.ftExp.company.name}</span></td><td><span className="editable" contentEditable suppressContentEditableWarning data-section="ftExp" data-child="company" data-key="role" onBlur={onEditableBlur}>{resumeData.ftExp.company.role}</span></td><td><span className="editable" contentEditable suppressContentEditableWarning data-section="ftExp" data-child="company" data-key="range" onBlur={onEditableBlur}>{resumeData.ftExp.company.range}</span></td></tr></tbody></table>
-          {renderBuckets('ftExp', false)}
+          {/* ── DYNAMIC SECTIONS ── */}
+          {sections.map((section, si) => {
+            const withYear = YEAR_SECTIONS.has(section.id)
+            const hasCompany = section.company !== null
 
-          <table className="section-header"><tbody><tr className="section-header"><td>Industry Experience (Intern)</td></tr></tbody></table>
-          <table className="section-subhead"><tbody><tr className="section-subhead"><td><span className="editable" contentEditable suppressContentEditableWarning data-section="internExp" data-child="company" data-key="name" onBlur={onEditableBlur}>{resumeData.internExp.company.name}</span></td><td><span className="editable" contentEditable suppressContentEditableWarning data-section="internExp" data-child="company" data-key="role" onBlur={onEditableBlur}>{resumeData.internExp.company.role}</span></td><td><span className="editable" contentEditable suppressContentEditableWarning data-section="internExp" data-child="company" data-key="range" onBlur={onEditableBlur}>{resumeData.internExp.company.range}</span></td></tr></tbody></table>
-          {renderBuckets('internExp', false)}
+            return (
+              <div key={section.id}>
+                <SectionHeader>
+                  <Editable
+                    value={section.label}
+                    onChange={v => wrappedDispatch({ type: 'UPDATE_SECTION_LABEL', sectionIdx: si, value: v })}
+                    style={{ color: '#fff' }}
+                  />
+                  {section.company?.totalMonths !== undefined && (
+                    <span style={{ float: 'right' }}>
+                      <Editable
+                        value={section.company.totalMonths}
+                        onChange={v => wrappedDispatch({ type: 'UPDATE_COMPANY', sectionIdx: si, key: 'totalMonths', value: v })}
+                        style={{ color: '#fff' }}
+                      />
+                    </span>
+                  )}
+                </SectionHeader>
 
-          <table className="section-header"><tbody><tr className="section-header"><td>Position Of Responsibility</td></tr></tbody></table>
-          {renderBuckets('por', true)}
+                {hasCompany && (
+                  <CompanyHeader company={section.company} sectionIdx={si} dispatch={wrappedDispatch} />
+                )}
 
-          <table className="section-header"><tbody><tr className="section-header"><td>Extra-Curricular Achievements</td></tr></tbody></table>
-          {renderBuckets('extra', true)}
+                <BucketTable
+                  sectionIdx={si}
+                  section={section}
+                  dispatch={wrappedDispatch}
+                  withYear={withYear}
+                />
+              </div>
+            )
+          })}
 
-          <table style={{marginTop:8}}><tbody><tr><td style={{textAlign:'center'}} colSpan={3}><a className="footer-email editable" contentEditable suppressContentEditableWarning data-section="footer" data-field="email" onBlur={onEditableBlur}>{resumeData.footer.email}</a> &nbsp;|&nbsp; <span className="editable" contentEditable suppressContentEditableWarning data-section="footer" data-field="inst" onBlur={onEditableBlur}>{resumeData.footer.inst}</span></td></tr></tbody></table>
+          {/* ── FOOTER ── */}
+          <div style={{ textAlign: 'center', fontSize: 9, marginTop: 8, borderTop: '1px solid #ddd', paddingTop: 4 }}>
+            <Editable value={footer.email} onChange={v => wrappedDispatch({ type: 'UPDATE_FOOTER', field: 'email', value: v })} />
+            {' | '}
+            <Editable value={footer.inst} onChange={v => wrappedDispatch({ type: 'UPDATE_FOOTER', field: 'inst', value: v })} />
+          </div>
 
-          <div className="last-saved">Last saved: {lastSaved.toLocaleString()}</div>
         </div>
       </div>
-
-      <div ref={toolbarRef} className="bold-toolbar" style={{display:'none'}}><button onClick={boldSelection}>B</button></div>
     </div>
   )
 }
