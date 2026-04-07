@@ -60,7 +60,7 @@ function insertAt(arr, idx, item) { const a = [...arr]; a.splice(idx + 1, 0, ite
 
 // ─── INLINE EDITABLE CELL ────────────────────────────────────────────────────
 
-function Editable({ value, onChange, style = {}, className = '', multiline = false }) {
+function Editable({ value, onChange, style = {}, className = '', multiline = false, ...rest }) {
   const ref = useRef(null)
   const saved = useRef(value)
 
@@ -85,12 +85,14 @@ function Editable({ value, onChange, style = {}, className = '', multiline = fal
     <span
       ref={ref}
       contentEditable
+      tabIndex={0}
       suppressContentEditableWarning
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
       className={`editable ${className}`}
       style={{ display: 'inline-block', minWidth: 4, outline: 'none', ...style }}
       dangerouslySetInnerHTML={{ __html: value }}
+      {...rest}
     />
   )
 }
@@ -187,7 +189,7 @@ function BucketTable({ sectionIdx, section, dispatch, withYear }) {
               <React.Fragment key={bi}>
                 {bucket.points.map((point, pi) => (
                   <tr key={pi} style={{ background: rowBg }}>
-                    {pi === 0 && (
+                        {pi === 0 && (
                       <td
                         rowSpan={bucket.points.length}
                         style={{
@@ -195,7 +197,7 @@ function BucketTable({ sectionIdx, section, dispatch, withYear }) {
                           border: '1px solid #aaa', padding: '3px 5px', background: rowBg,
                         }}
                       >
-                        <Editable value={bucket.name} onChange={v => updateBucketName(bi, v)} />
+                        <Editable value={bucket.name} onChange={v => updateBucketName(bi, v)} data-sectionidx={sectionIdx} data-bucketidx={bi} data-pointidx={0} />
                         <div className="no-print" style={{ marginTop: 4 }}>
                           <button className="ctrl-btn danger" onClick={() => removeBucket(bi)} style={{ fontSize: 10 }}>
                             × bucket
@@ -205,11 +207,11 @@ function BucketTable({ sectionIdx, section, dispatch, withYear }) {
                     )}
                     <td style={{ border: '1px solid #aaa', padding: '2px 5px', verticalAlign: 'middle' }}>
                       <span style={{ marginRight: 4 }}>•</span>
-                      <Editable value={point.text} onChange={v => updatePoint(bi, pi, v)} style={{ width: 'calc(100% - 12px)' }} multiline />
+                      <Editable value={point.text} onChange={v => updatePoint(bi, pi, v)} style={{ width: 'calc(100% - 12px)' }} multiline data-sectionidx={sectionIdx} data-bucketidx={bi} data-pointidx={pi} />
                     </td>
                     {withYear && (
                       <td style={{ width: 50, border: '1px solid #aaa', padding: '2px 4px', textAlign: 'center', verticalAlign: 'middle' }}>
-                        <Editable value={point.year} onChange={v => updateYear(bi, pi, v)} style={{ width: '100%', textAlign: 'center' }} />
+                        <Editable value={point.year} onChange={v => updateYear(bi, pi, v)} style={{ width: '100%', textAlign: 'center' }} data-sectionidx={sectionIdx} data-bucketidx={bi} data-pointidx={pi} data-year="true" />
                       </td>
                     )}
                     <RowControls
@@ -268,7 +270,7 @@ function reducer(state, action) {
       return setIn(state, ['tags', action.idx], action.value)
 
     case 'ADD_TAG':
-      return setIn(state, ['tags'], [...state.tags, ''])
+      return setIn(state, ['tags'], [...state.tags, 'AWSM Tag'])
 
     case 'REMOVE_TAG':
       return state.tags.length <= 1 ? state : setIn(state, ['tags'], removeAt(state.tags, action.idx))
@@ -293,7 +295,7 @@ function reducer(state, action) {
 
     case 'ADD_BUCKET': {
       const { sectionIdx, withYear } = action
-      const bucket = { name: '', points: [makePoint()] }
+      const bucket = { name: 'New Bucket', points: [makePoint('AWSM Resume Point')] }
       const buckets = [...state.sections[sectionIdx].buckets, bucket]
       return setIn(state, ['sections', sectionIdx, 'buckets'], buckets)
     }
@@ -312,7 +314,7 @@ function reducer(state, action) {
       const { sectionIdx, bucketIdx, afterIdx } = action
       const points = state.sections[sectionIdx].buckets[bucketIdx].points
       if (points.length >= 6) return state
-      return setIn(state, ['sections', sectionIdx, 'buckets', bucketIdx, 'points'], insertAt(points, afterIdx, makePoint()))
+      return setIn(state, ['sections', sectionIdx, 'buckets', bucketIdx, 'points'], insertAt(points, afterIdx, makePoint('AWSM Resume Point')))
     }
 
     case 'REMOVE_POINT': {
@@ -335,11 +337,43 @@ function reducer(state, action) {
 export default function App() {
   const [state, dispatch] = React.useReducer(reducer, INITIAL_STATE)
   const [lastSaved, setLastSaved] = useState(null)
+  const [focusTarget, setFocusTarget] = useState(null)
 
   const wrappedDispatch = useCallback((action) => {
+    // compute potential focus targets for certain actions
+    if (action.type === 'ADD_BUCKET') {
+      const newIdx = state.sections[action.sectionIdx]?.buckets?.length ?? 0
+      dispatch(action)
+      // focus first point of newly added bucket after render
+      setLastSaved(new Date())
+      setTimeout(() => setFocusTarget({ sectionIdx: action.sectionIdx, bucketIdx: newIdx, pointIdx: 0 }), 20)
+      return
+    }
+    if (action.type === 'ADD_POINT') {
+      const points = state.sections[action.sectionIdx]?.buckets?.[action.bucketIdx]?.points ?? []
+      const newPointIdx = points.length
+      dispatch(action)
+      setLastSaved(new Date())
+      setTimeout(() => setFocusTarget({ sectionIdx: action.sectionIdx, bucketIdx: action.bucketIdx, pointIdx: newPointIdx }), 20)
+      return
+    }
     dispatch(action)
     setLastSaved(new Date())
-  }, [])
+  }, [state])
+
+  // when focusTarget changes, attempt to focus the corresponding editable span
+  useEffect(() => {
+    if (!focusTarget) return
+    const sel = focusTarget
+    const selEl = document.querySelector(`[data-sectionidx="${sel.sectionIdx}"][data-bucketidx="${sel.bucketIdx}"][data-pointidx="${sel.pointIdx}"]`)
+    if (selEl) {
+      selEl.focus()
+      // place caret at end
+      const range = document.createRange(); const s = window.getSelection(); range.selectNodeContents(selEl); range.collapse(false); s.removeAllRanges(); s.addRange(range)
+    }
+    // clear
+    setTimeout(() => setFocusTarget(null), 50)
+  }, [focusTarget])
 
   const { header, tags, academic, sections, footer } = state
 
