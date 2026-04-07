@@ -203,8 +203,14 @@ function BucketTable({ sectionIdx, section, dispatch, withYear }) {
                       >
                         <Editable value={bucket.name} onChange={v => updateBucketName(bi, v)} data-sectionidx={sectionIdx} data-bucketidx={bi} data-pointidx={0} />
                         <div className="no-print" style={{ marginTop: 4 }}>
-                          <button className="ctrl-btn danger" onClick={() => removeBucket(bi)} style={{ fontSize: 10 }}>
-                            × bucket
+                          <button
+                            className="ctrl-btn subtle"
+                            title="Remove bucket"
+                            aria-label={`Remove bucket ${bi + 1}`}
+                            onClick={() => { if (window.confirm('Remove this bucket? This will delete all its points.')) removeBucket(bi) }}
+                            style={{ fontSize: 12, lineHeight: 1 }}
+                          >
+                            ×
                           </button>
                         </div>
                       </td>
@@ -331,6 +337,24 @@ function reducer(state, action) {
     case 'UPDATE_POINT':
       return setIn(state, ['sections', action.sectionIdx, 'buckets', action.bucketIdx, 'points', action.pointIdx, action.field], action.value)
 
+    case 'ADD_SECTION': {
+      const { label, withYear } = action
+      const newSection = {
+        id: `custom-${Date.now()}`,
+        label: label || 'New Section',
+        type: withYear ? SECTION_TYPES.BUCKET_YEAR : SECTION_TYPES.BUCKET,
+        buckets: [ { name: 'New Bucket', points: [ makePoint('AWSM Resume Point') ] } ],
+        company: null,
+      }
+      return setIn(state, ['sections'], [...state.sections, newSection])
+    }
+
+    case 'REMOVE_SECTION': {
+      const { sectionIdx } = action
+      if (state.sections.length <= 1) return state
+      return setIn(state, ['sections'], removeAt(state.sections, sectionIdx))
+    }
+
     default:
       return state
   }
@@ -389,6 +413,8 @@ export default function App() {
         .ctrl-btn        { font-size: 10px; padding: 1px 5px; cursor: pointer; border: 1px solid #bbb; background: #f5f5f5; border-radius: 3px; margin: 1px; }
         .ctrl-btn:hover  { background: #e0e0e0; }
         .ctrl-btn.danger { color: #c62828; border-color: #c62828; }
+        .ctrl-btn.subtle { background: transparent; border: none; color: #555; padding: 0 6px; font-size: 11px; }
+        .ctrl-btn.subtle:hover { color: #111; background: rgba(0,0,0,0.03); }
         .ctrl-btn.add-bucket { font-size: 10px; padding: 2px 8px; }
         @media print {
           .no-print { display: none !important; }
@@ -404,6 +430,14 @@ export default function App() {
       <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 16px', background: '#f5f5f5', borderBottom: '1px solid #ddd', position: 'sticky', top: 0, zIndex: 100 }}>
         <button onClick={() => window.print()} style={{ padding: '4px 16px', background: BLUE, color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' }}>
           Export PDF
+        </button>
+        <button onClick={() => {
+          const label = window.prompt('New section label', 'New Section')
+          if (!label) return
+          const withYear = window.confirm('Include Year column for points? OK = Yes, Cancel = No')
+          wrappedDispatch({ type: 'ADD_SECTION', label, withYear })
+        }} style={{ padding: '4px 10px', borderRadius: 4, cursor: 'pointer' }}>
+          + Add Section
         </button>
         {lastSaved && (
           <span style={{ fontSize: 11, color: '#777' }}>Last saved: {lastSaved.toLocaleTimeString()}</span>
@@ -488,22 +522,37 @@ export default function App() {
 
             return (
               <div key={section.id}>
-                <SectionHeader>
-                  <Editable
-                    value={section.label}
-                    onChange={v => wrappedDispatch({ type: 'UPDATE_SECTION_LABEL', sectionIdx: si, value: v })}
-                    style={{ color: '#fff' }}
-                  />
-                  {section.company?.totalMonths !== undefined && (
-                    <span style={{ float: 'right' }}>
-                      <Editable
-                        value={section.company.totalMonths}
-                        onChange={v => wrappedDispatch({ type: 'UPDATE_COMPANY', sectionIdx: si, key: 'totalMonths', value: v })}
-                        style={{ color: '#fff' }}
-                      />
-                    </span>
-                  )}
-                </SectionHeader>
+                      <SectionHeader>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
+                            <button
+                              className="ctrl-btn subtle"
+                              title="Remove section"
+                              aria-label={`Remove section ${section.label}`}
+                              onClick={() => { if (window.confirm('Remove this section? This will delete all buckets inside.')) wrappedDispatch({ type: 'REMOVE_SECTION', sectionIdx: si }) }}
+                              style={{ color: '#fff', border: 'none', background: 'transparent', fontSize: 14, padding: '0 6px' }}
+                            >
+                              ×
+                            </button>
+                            <div style={{ flex: 1 }}>
+                              <Editable
+                                value={section.label}
+                                onChange={v => wrappedDispatch({ type: 'UPDATE_SECTION_LABEL', sectionIdx: si, value: v })}
+                                style={{ color: '#fff' }}
+                              />
+                            </div>
+                          </div>
+                          {section.company?.totalMonths !== undefined && (
+                            <div style={{ marginLeft: 12 }}>
+                              <Editable
+                                value={section.company.totalMonths}
+                                onChange={v => wrappedDispatch({ type: 'UPDATE_COMPANY', sectionIdx: si, key: 'totalMonths', value: v })}
+                                style={{ color: '#fff', textAlign: 'right' }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </SectionHeader>
 
                 {hasCompany && (
                   <CompanyHeader company={section.company} sectionIdx={si} dispatch={wrappedDispatch} />
