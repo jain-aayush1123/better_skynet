@@ -34,7 +34,7 @@ export default function TopBar({ hideControls, setHideControls, wrappedDispatch 
         {/* Right: Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           
-<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
               <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}>Hide Controls</span>
               <div style={{ position: 'relative' }}>
@@ -76,6 +76,14 @@ export default function TopBar({ hideControls, setHideControls, wrappedDispatch 
             </label>
           </div>
           
+          {/* Formatting toolbar (B, I, sup, sub) moved to top bar */}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginLeft: 8 }} className="no-print">
+            <button onMouseDown={(e) => { e.preventDefault(); document.execCommand('bold'); window.dispatchEvent(new Event('resume-measure')) }} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: 6 }}>B</button>
+            <button onMouseDown={(e) => { e.preventDefault(); document.execCommand('italic'); window.dispatchEvent(new Event('resume-measure')) }} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: 6 }}>I</button>
+            <button onMouseDown={(e) => { e.preventDefault(); document.execCommand('superscript'); window.dispatchEvent(new Event('resume-measure')) }} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: 6 }}>x²</button>
+            <button onMouseDown={(e) => { e.preventDefault(); document.execCommand('subscript'); window.dispatchEvent(new Event('resume-measure')) }} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: 6 }}>x₂</button>
+          </div>
+
           <button
             onClick={handleAddSection}
             className="topbar-btn secondary"

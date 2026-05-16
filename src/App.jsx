@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import TopBar from './TopBar'
+import ResumeLine from './ResumeLine'
 
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
 
@@ -139,13 +140,16 @@ function BoldToolbar() {
 
 // ─── ROW CONTROLS (add / remove) ──────────────────────────────────────────────
 
-function RowControls({ onAdd, onRemove, canRemove, onMoveUp, onMoveDown }) {
+function RowControls({ onAdd, onRemove, canRemove, onMoveUp, onMoveDown, percentage }) {
   return (
-    <td className="no-print" style={{ width: 1, whiteSpace: 'nowrap', verticalAlign: 'middle', paddingLeft: 4 }}>
-      <button className="ctrl-btn" onClick={onAdd} title="Add row below">+</button>
-      {canRemove && onRemove && <button className="ctrl-btn" onClick={onRemove} title="Remove row">×</button>}
-      {onMoveUp && <button className="ctrl-btn subtle" onClick={onMoveUp} title="Move up">↑</button>}
-      {onMoveDown && <button className="ctrl-btn subtle" onClick={onMoveDown} title="Move down">↓</button>}
+    <td className="no-print" style={{ width: 1, whiteSpace: 'nowrap', verticalAlign: 'middle', paddingLeft: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <button className="ctrl-btn" onClick={onAdd} title="Add row below">+</button>
+        {canRemove && onRemove && <button className="ctrl-btn" onClick={onRemove} title="Remove row">×</button>}
+        {onMoveUp && <button className="ctrl-btn subtle" onClick={onMoveUp} title="Move up">↑</button>}
+        {onMoveDown && <button className="ctrl-btn subtle" onClick={onMoveDown} title="Move down">↓</button>}
+      </div>
+      <div style={{ minWidth: 44, textAlign: 'right', fontSize: 11, color: '#333' }}>{(Number.isFinite(percentage) ? percentage : 0).toFixed(1)}%</div>
     </td>
   )
 }
@@ -175,8 +179,8 @@ function BucketTable({ sectionIdx, section, dispatch, withYear }) {
   function updateBucketName(bi, val) {
     dispatch({ type: 'UPDATE_BUCKET_NAME', sectionIdx, bucketIdx: bi, value: val })
   }
-  function updatePoint(bi, pi, val) {
-    dispatch({ type: 'UPDATE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi, field: 'text', value: val })
+  function updatePoint(bi, pi, val, pct) {
+    dispatch({ type: 'UPDATE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi, field: 'text', value: val, pct })
   }
   function updateYear(bi, pi, val) {
     dispatch({ type: 'UPDATE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi, field: 'year', value: val })
@@ -240,9 +244,23 @@ function BucketTable({ sectionIdx, section, dispatch, withYear }) {
                         </div>
                       </td>
                     )}
-                    <td style={{ border: '1px solid #aaa', padding: '2px 5px', verticalAlign: 'middle' }}>
+                    <td style={{ border: '1px solid #aaa', padding: '2px 5px', verticalAlign: 'middle', width: '100%' }}>
                       <span style={{ marginRight: 4 }}>•</span>
-                      <Editable value={point.text} onChange={v => updatePoint(bi, pi, v)} style={{ width: 'calc(100% - 12px)' }} multiline data-sectionidx={sectionIdx} data-bucketidx={bi} data-pointidx={pi} />
+                      <div style={{ display: 'block', width: '100%' }}>
+                        <ResumeLine
+                          initialHtml={point.text}
+                          onChange={(html, pct) => updatePoint(bi, pi, html, pct)}
+                          maxWidthPx={0} /* use cell width as effective max */
+                          fontFamily={'Georgia, serif'}
+                          fontSizePx={11}
+                          fontWeight={400}
+                          letterSpacingPx={0}
+                          placeholder={''}
+                          data-sectionidx={sectionIdx}
+                          data-bucketidx={bi}
+                          data-pointidx={pi}
+                        />
+                      </div>
                     </td>
                     {withYear && (
                       <td style={{ width: 50, border: '1px solid #aaa', padding: '2px 4px', textAlign: 'center', verticalAlign: 'middle' }}>
@@ -255,6 +273,7 @@ function BucketTable({ sectionIdx, section, dispatch, withYear }) {
                       canRemove={bucket.points.length > 1}
                       onMoveUp={() => dispatch({ type: 'MOVE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi, direction: 'up' })}
                       onMoveDown={() => dispatch({ type: 'MOVE_POINT', sectionIdx, bucketIdx: bi, pointIdx: pi, direction: 'down' })}
+                      percentage={point.widthPct}
                     />
 
                   </tr>
@@ -408,8 +427,13 @@ function reducer(state, action) {
       return state
     }
 
-    case 'UPDATE_POINT':
-      return setIn(state, ['sections', action.sectionIdx, 'buckets', action.bucketIdx, 'points', action.pointIdx, action.field], action.value)
+    case 'UPDATE_POINT': {
+      let s = setIn(state, ['sections', action.sectionIdx, 'buckets', action.bucketIdx, 'points', action.pointIdx, action.field], action.value)
+      if (action.pct !== undefined) {
+        s = setIn(s, ['sections', action.sectionIdx, 'buckets', action.bucketIdx, 'points', action.pointIdx, 'widthPct'], action.pct)
+      }
+      return s
+    }
 
     case 'ADD_SECTION': {
       const { label, withYear } = action
